@@ -6,6 +6,19 @@ from debian import deb822
 
 pkgdict={}
 pkgprovides={}
+inst={}
+
+with open('by_inst', 'r') as by_inst:
+   lines = by_inst.readlines()
+   for count, line in enumerate(lines, 1):
+       if line.startswith("#"):
+           continue
+       elif line.startswith('-'):
+           break
+       line = line.split()
+       pkg=line[1]
+       instcount = line[2]
+       inst[pkg] = instcount 
 
 for pkg in deb822.Packages.iter_paragraphs(open('Packages')):
     pkgname = pkg['Package']
@@ -16,6 +29,7 @@ for pkg in deb822.Packages.iter_paragraphs(open('Packages')):
     for i in range(len(depl)):
         depl[i] = re.split(" |:", depl[i])[0]
     pkg["DependsSet"] = set(depl)
+    pkg['Inst'] = inst.get(pkgname, '1')
     pkgdict[pkgname] = pkg
     for p in pkg.get("Provides", "").split(", "):
         p = p.split(" ")[0]
@@ -56,6 +70,7 @@ while need_change:
 
 srcRef = {}
 for pkgname,pkg in pkgdict.items():
+    weight = int(inst.get(pkgname, 1))
     dsrcSet = set()
     for d in pkg['DependsSet']:
         dpkg = pkgdict.get(d)
@@ -65,7 +80,7 @@ for pkgname,pkg in pkgdict.items():
         dsrcSet.add(dsrc)
     pkg['DependsSetSrc'] = dsrcSet
     for dsrc in dsrcSet:
-        srcRef[dsrc] = srcRef.get(dsrc, 0) + 1
+        srcRef[dsrc] = srcRef.get(dsrc, 0) + weight
 
 sorted_desc = sorted(srcRef.items(), key=lambda x: x[1], reverse=True)
 for i in sorted_desc:
